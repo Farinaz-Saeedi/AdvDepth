@@ -260,3 +260,14 @@ desktop.ini
 
 # LaTeX build directory
 **/build/
+
+/data/*
+!/data/.gitkeep
+
+/weights/*
+!/weights/.gitkeep
+
+/results/*
+!/results/.gitkeep
+
+__pycache__/
