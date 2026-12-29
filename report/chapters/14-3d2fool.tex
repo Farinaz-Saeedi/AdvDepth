@@ -1,0 +1,106 @@
+\begin{persian}
+\chapter[\en{Physical 3D MDE Attacks}]{\en{Physical 3D MDE Attacks \cite{zheng2024physical}}}\label{chap:zheng2024physical}
+\section{مسئله و هدف پژوهش}
+
+تخمین عمق تک‌دوربینی (\en{MDE}) به معنای برآورد فاصله هر پیکسل توسط مدل از روی یک تصویر است. حمله‌های فیزیکی پیشین یک \textbf{پچ دوبعدی} روی خودرو می‌چسباندند که تنها همان ناحیه را مختل می‌کرد و با تغییر زاویه و فاصله تضعیف می‌شد.
+
+هدف مقاله (\en{Zheng} و همکاران، \en{CVPR 2024}) تولید \textbf{استتاری سه‌بعدی} است که کل بدنه خودرو را بپوشاند، خودرو را تقریباً از نقشه عمق ناپدید کند و روی خودروهای مختلف و در شرایط جوی نامساعد نیز مؤثر باشد. روش پیشنهادی \en{3D²Fool} نام دارد.
+
+\section{روش پیشنهادی}
+
+\textbf{ایده اصلی:} یک قطعه بافت کوچک (\en{Texture Seed}) آموزش داده و برای پوشاندن کل خودرو تکرار می‌شود و تا جایی بهینه می‌شود که \en{MDE} خودرو را بسیار دور تخمین بزند.
+
+مراحل کلی روش در \figref{fig:fool3d-framework} آمده است.
+
+\insertfigure[width=1\linewidth]{fool3d-framework}{مراحل کلی روش (شکل 2 مقاله)}{fig:fool3d-framework}
+
+\subsection{مراحل}
+
+\begin{itemize}
+  \item \textbf{تبدیل بافت (\en{TC}):} بافت اولیه چرخانده یا قرینه و سپس تکرار می‌شود و برشی تصادفی از آن گرفته می‌شود؛ بدین ترتیب به نقشه \en{UV} خودرویی خاص وابسته نیست.
+  \item \textbf{رندر:} بافت با یک رندرکننده مشتق‌پذیر روی مدل سه‌بعدی خودرو نگاشت می‌شود.
+  \item \textbf{شبیه‌سازی شرایط واقعی (\en{PA}):} نور شدید، سایه، باران، مه و تبدیل‌های تصادفی \en{EoT} اعمال می‌شوند.
+  \item خودرو روی پس‌زمینه جاده قرار می‌گیرد و به \en{MDE} داده می‌شود؛ سپس بافت با استفاده از گرادیان به‌روزرسانی می‌شود.
+\end{itemize}
+\begin{equation}
+  t_{\mathrm{adv}} = RC\bigl(M_{\mathrm{repeat}} \cdot M_{\mathrm{robust}} \cdot t_s\bigr)
+\end{equation}
+\begin{equation}
+  x_{\mathrm{adv}} = b \odot (1-m) + O_{adv\mathrm{-}p} \odot m
+\end{equation}
+
+$t_s$ بافت اولیه، $RC$ برش تصادفی، $b$ پس‌زمینه، $m$ ماسک خودرو و $O_{adv\mathrm{-}p}$ تصویر خودروی استتارشده پس از \en{PA} است.
+
+\subsection{توابع هزینه}
+\begin{equation}
+  L_{\mathrm{total}} = L_a + \alpha\,L_{\mathrm{st}} + \beta\,L_{\mathrm{nps}}
+\end{equation}
+
+\begin{itemize}
+  \item $L_a$ \textbf{(ناپدیدسازی):} وارون عمق ناحیه خودرو را به صفر نزدیک می‌کند تا خودرو بسیار دور دیده شود.
+  \item $L_{\mathrm{st}}$ \textbf{(همواری):} همان \en{Total Variation} است که از نویزی و گسسته‌شدن بافت جلوگیری می‌کند.
+  \item $L_{\mathrm{nps}}$ \textbf{(قابلیت چاپ):} رنگ‌ها را به مجموعه‌ای از 10 رنگ قابل چاپ نزدیک می‌سازد.
+\end{itemize}
+\begin{equation}
+  L_a = \mathrm{MSE}\bigl(D(x_{\mathrm{adv}})^{-1} \odot m,\ 0\bigr)
+\end{equation}
+
+\section{دیتاست‌ها و مدل‌ها}
+
+\begin{datatable}{>{\hsize=.5\hsize}S>{\hsize=1.5\hsize}S}{دیتاست‌ها، مدل‌ها و اجزای \en{3D²Fool}}{tab:fool3d-setup}
+  \tablehead{\textbf{مورد} & \textbf{توضیح}}
+  داده آموزش & شبیه‌ساز \en{CARLA}: 210 مکان، 8400 تصویر، زاویه 0 تا 360 درجه و فاصله 3 تا 15 متر \\
+  داده ارزیابی & 6124 تصویر در هوای ابری، آفتابی، بارانی و مه‌آلود \\
+  مدل‌های تخمین عمق & \en{Monodepth2}، \en{Depthhints}، \en{Manydepth} و \en{Robustdepth} \\
+  اهداف & چهار نوع خودرو، و همچنین کامیون، اتوبوس و عابر پیاده \\
+  اجزای جانبی & رندرکننده عصبی، \en{Unreal Engine}، بهینه‌ساز \en{Adam} با 10 دوره ($\alpha = 0.1$ و $\beta = 5$) \\
+\end{datatable}
+
+\section{معیارهای ارزیابی}
+
+\begin{itemize}
+  \item $E_d$: میانگین تغییر عمق روی هدف نسبت به حالت بدون حمله؛ مقدار بیشتر نشان‌دهنده حمله قوی‌تر است.
+  \item $R_a$: نسبت پیکسل‌های هدف که تغییر عمق آن‌ها از آستانه 10 متر فراتر رفته است.
+\end{itemize}
+\begin{equation}
+  E_d = \frac{\mathrm{sum}(\Delta d \odot m)}{\mathrm{sum}(m)}
+\end{equation}
+\begin{equation}
+  R_a = \frac{\mathrm{sum}\bigl(\mathbb{I}(\Delta d \odot m \ge 10)\bigr)}{\mathrm{sum}(m)}
+\end{equation}
+
+\section{نتایج و جمع‌بندی}
+
+\tabref{tab:fool3d-results} برای هر مدل دو مقدار را نشان می‌دهد: نخست $E_d$ (متر) و سپس $R_a$. مقدار بزرگ‌تر نشان‌دهنده حمله قوی‌تر است.
+
+\begin{datatable}{lCCCCCCCC}{مقایسه حمله‌ها روی چهار مدل تخمین عمق (\en{MD2}: \en{Monodepth2}، \en{DH}: \en{Depthhints}، \en{Many}: \en{Manydepth}، \en{RD}: \en{Robustdepth})}{tab:fool3d-results}
+  & \multicolumn{2}{c}{\en{MD2}} & \multicolumn{2}{c}{\en{DH}} & \multicolumn{2}{c}{\en{Many}} & \multicolumn{2}{c}{\en{RD}} \\
+  \tablehead{\textbf{روش} & $E_d$ & $R_a$ & $E_d$ & $R_a$ & $E_d$ & $R_a$ & $E_d$ & $R_a$}
+  بدون حمله & \fanum{1.25} & \fanum{0.019} & \fanum{1.12} & \fanum{0.016} & \fanum{0.82} & \fanum{0.006} & \fanum{0.13} & \fanum{0.000} \\
+  \en{APA} & \fanum{6.14} & \fanum{0.223} & \fanum{5.79} & \fanum{0.199} & \fanum{2.62} & \fanum{0.031} & \fanum{0.83} & \fanum{0.005} \\
+  \en{APARATE} & \fanum{6.88} & \fanum{0.265} & \fanum{6.05} & \fanum{0.213} & \fanum{3.13} & \fanum{0.097} & \fanum{0.95} & \fanum{0.007} \\
+  \textbf{\en{3D²Fool}} & \textbf{\fanum{12.75}} & \textbf{\fanum{0.496}} & \textbf{\fanum{10.31}} & \textbf{\fanum{0.413}} & \textbf{\fanum{6.78}} & \textbf{\fanum{0.250}} & \textbf{\fanum{2.24}} & \textbf{\fanum{0.032}} \\
+\end{datatable}
+
+مقایسه کیفی با سایر حمله‌ها در \figref{fig:fool3d-carla} آمده است.
+
+\insertfigure[width=1\linewidth]{fool3d-carla}{مقایسه با سایر حمله‌ها در \en{CARLA}؛ ستون دوم روش مقاله است (شکل 4 مقاله)}{fig:fool3d-carla}
+
+\begin{itemize}
+  \item در بعضی زاویه‌های کناری (60 تا 120 و 230 تا 300 درجه) خطا حتی از 20 متر فراتر می‌رود. اثر حمله تا فاصله حدود 9 متر بیشتر است.
+  \item آفتاب و باران به‌ترتیب تنها \fanum{3.9}\% و \fanum{3.4}\% از قدرت روش می‌کاهند.
+  \item روی اتوبوس ($E_d = 15.07$) و کامیون (\fanum{14.11}) حتی قوی‌تر و روی عابر پیاده (\fanum{8.37}) ضعیف‌تر است.
+  \item حذف هر دو ماژول \en{TC} و \en{PA} خطا را از \fanum{12.75} به \fanum{7.67} کاهش می‌دهد و اثر \en{TC} بیشتر است. افزودن $L_{\mathrm{nps}}$ اندکی از قدرت حمله می‌کاهد.
+  \item در آزمایش واقعی (ماکت \fanum{1:24} تسلا با بافت چاپی، 300 تصویر) خطا در فضای باز حدود \fanum{10.2} متر و در فضای بسته \fanum{10.7} متر بود.
+\end{itemize}
+
+نمونه آزمایش واقعی در \figref{fig:fool3d-real-world} آمده است.
+
+\insertfigure[width=0.8\linewidth]{fool3d-real-world}{آزمایش واقعی روی ماکت خودرو (شکل 9 مقاله)}{fig:fool3d-real-world}
+
+\textbf{نقاط قوت:} پوشش کامل خودرو، کارایی در زاویه‌ها و شرایط جوی مختلف و قابلیت استفاده برای سایر هدف‌ها.
+
+\textbf{محدودیت‌ها:} آزمایش واقعی تنها روی ماکت انجام شده است، نه خودروی واقعی؛ استتار کامل خودرو بسیار جلب توجه می‌کند؛ حمله به گرادیان مدل نیاز دارد و حالت جعبه‌سیاه بررسی نشده است؛ روی \en{Robustdepth} بسیار ضعیف‌تر است؛ دفاعی نیز ارزیابی نشده است.
+
+\textbf{ملاحظات و ایده‌های پژوهشی:} $E_d$ و $R_a$ معیارهای مناسبی برای مقایسه هستند. آزمایش روی خودروی واقعی، بررسی حالت جعبه‌سیاه و طراحی دفاع می‌توانند موضوع پژوهش ما باشند.
+\end{persian}

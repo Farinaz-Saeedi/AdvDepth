@@ -221,3 +221,39 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.run.xml
+*.synctex.gz
+*.synctex(busy)
+*.toc
+*.xdv
+/report/main.pdf
+
+# Local fonts and private research materials
+*.ttf
+*.otf
+*.ttc
+*.woff
+*.woff2
+/report/papers/
+/report/private/
+
+# Editors and operating systems
+.idea/
+*.swp
+*~
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
+.directory

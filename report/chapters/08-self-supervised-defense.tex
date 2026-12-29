@@ -1,0 +1,119 @@
+\begin{persian}
+\chapter[\en{Self-Supervised MDE Defense}]{\en{Self-Supervised MDE Defense \cite{cheng2024selfsupervised}}}\label{chap:cheng2024selfsupervised}
+\section{مسئله و هدف پژوهش}
+
+مدل‌های تخمین عمق تک‌دوربینی (\en{MDE}) را می‌توان با یک پچ چاپی روی خودرو فریب داد. دفاع متداول، «آموزش خصمانه» است که به برچسب واقعی عمق (\en{Ground Truth}) نیاز دارد؛ برچسبی که مدل‌های خودنظارتی در اختیار ندارند.
+
+هدف مقاله (\en{Cheng} و همکاران، نسخه گسترش‌یافته مقاله \en{ICLR 2023}) مقاوم‌سازی \en{MDE} در برابر حمله‌های فیزیکی، بدون برچسب عمق و بدون افت محسوس در شرایط عادی است.
+
+\section{روش پیشنهادی}
+
+\textbf{ایده اصلی:} تصویر دوبعدی یک خودرو همانند یک تابلو در دو نمای خیابان قرار داده می‌شود، نویز خصمانه روی آن تولید می‌شود و مدل می‌آموزد عمق را به‌گونه‌ای تخمین بزند که بازسازی یک نما از نمای دیگر درست باقی بماند.
+
+این مراحل در \figref{fig:defense-pipeline} نشان داده شده‌اند.
+
+\insertfigure[width=0.95\linewidth]{defense-pipeline}{مراحل آموزش خصمانه خودنظارتی (شکل 2 مقاله)}{fig:defense-pipeline}
+
+\subsection{مراحل}
+
+\begin{itemize}
+  \item \textbf{ساخت صحنه:} خودرو در فاصله 5 تا 10 متر و زاویه \fanum{-30} تا \fanum{+30} درجه روی دو فریم \en{KITTI} قرار داده می‌شود (نمای هدف $I_t$ و نمای منبع $I_s$).
+  \item \textbf{ساخت حمله:} نویز روی خودرو به‌گونه‌ای بهینه می‌شود که خودرو دورتر دیده شود. تنها تعداد پیکسل‌ها محدود می‌شود (نُرم $L_0$، حداکثر \fanum{1/10})، نه شدت تغییر، زیرا پچ واقعی نیز چنین است.
+  \item \textbf{بازسازی:} مدل، عمق تصویر حمله‌شده را تخمین می‌زند و با استفاده از آن، $I_t$ از روی $I_s$ بازسازی می‌شود. در صورت نادرستی عمق، تصویر دچار اعوجاج می‌شود.
+  \item \textbf{آموزش:} وزن‌های شبکه عمق بر اساس خطای بازسازی به‌روزرسانی می‌شوند (3 دوره \en{Fine-tune}). در چارچوب کلی، شبکه موقعیت دوربین (\en{Pose}) نیز آموزش می‌بیند، اما در آزمایش‌ها از جفت‌تصویر استریو با جابه‌جایی ثابت دوربین استفاده شده است.
+\end{itemize}
+
+\subsection{فرمول‌ها و توابع هزینه}
+
+تولید نویز و تابع هزینه آن:
+\begin{equation}
+  \delta = \max_p \cdot \bigl(\mathrm{clip}(b_p, 0, 1) - \mathrm{clip}(b_n, 0, 1)\bigr)
+\end{equation}
+\begin{equation}
+  \min_{b_p,\,b_n}\ \mathbb{E}\bigl[\mathrm{MSE}(M(I'_t)^{-1},\ 0)\bigr] + L_{\mathrm{pixel}} \quad \mathrm{s.t.} \quad L_0(\delta) \le \varepsilon
+\end{equation}
+
+\begin{itemize}
+  \item \textbf{جمله اول:} وارون عمق را به صفر میل می‌دهد تا هدف بسیار دور دیده شود. میانگین روی فاصله‌ها، زاویه‌ها و پس‌زمینه‌ها گرفته می‌شود (\en{EoT}).
+  \item $L_{\mathrm{pixel}}$: تقریب مشتق‌پذیر $L_0$ با تابع \en{tanh} است تا هر پیکسل یا تغییر زیادی کند یا بدون تغییر بماند. $b_p$ و $b_n$ بخش مثبت و منفی نویز هستند.
+\end{itemize}
+تقریب $L_{\mathrm{pixel}}$ در مقاله به‌صورت زیر تعریف شده است:
+\begin{equation}
+  \begin{split}
+    L_{\mathrm{pixel}} ={}& \sum_{h,w} \max_{c} \Bigl( \tfrac{1}{2}\bigl(\tanh(b_p/\gamma) + 1\bigr) \Bigr) \\
+    &+ \sum_{h,w} \max_{c} \Bigl( \tfrac{1}{2}\bigl(\tanh(b_n/\gamma) + 1\bigr) \Bigr)
+  \end{split}
+  \label{eq:defense-pixel}
+\end{equation}
+که در آن $h$، $w$ و $c$ ارتفاع، عرض و کانال‌های تصویر و $\gamma$ ضریب مقیاس است.
+
+تابع هزینه آموزش مدل (خطای فتومتریک، مشابه \en{Monodepth2}):
+\begin{equation}
+  I_{s \rightarrow t}[u,v] = I_s\bigl[P(u,v)\bigr]
+\end{equation}
+\begin{equation}
+  L_p = pe\bigl(I_t,\ I_{s \rightarrow t}\bigr)
+\end{equation}
+
+$P$ نگاشت هر پیکسل $I_t$ به $I_s$ با استفاده از عمق تخمینی و جابه‌جایی دوربین است.
+
+\section{دیتاست‌ها و مدل‌ها}
+
+\begin{datatable}{>{\hsize=.5\hsize}S>{\hsize=1.5\hsize}S}{دیتاست‌ها، مدل‌ها و حمله‌های آزمون}{tab:defense-setup}
+  \tablehead{\textbf{مورد} & \textbf{توضیح}}
+  دیتاست & \en{KITTI} (آموزش و ارزیابی عادی)، \en{NYU-Depth-v2} (صحنه داخلی) \\
+  مدل‌های عمق & \en{Monodepth2} و \en{DepthHints} (اصلی)، \en{Manydepth} (آزمایش اضافه) \\
+  روش‌های مقایسه & آموزش نظارت‌شده با شبه‌برچسب (\en{Sup}) و آموزش تقابلی (\en{Contras})؛ هر کدام با نویز \en{L0} یا \en{PGD} \\
+  حمله‌های آزمون & حمله \en{L0} (از \fanum{1/20} تا \fanum{1/3})، \en{PGD} (از \fanum{0.05} تا \fanum{0.2})، پچ، \en{APGD}، \en{Square}، تاری گوسی، \en{AdvLight} و پچ واقعی \\
+  اجزای جانبی & شبکه \en{Pose} (بر پایه \en{ResNet18})، \en{EoT}، ماسک شیء، \en{Mask2Former} (فقط یک آزمایش)، \en{Adam} با نرخ $10^{-5}$ \\
+\end{datatable}
+
+\section{معیارهای ارزیابی}
+
+\begin{itemize}
+  \item \textbf{\en{ABSE}:} میانگین قدر مطلق خطای عمق (متر)؛ مقدار کمتر بهتر است.
+  \item \textbf{\en{RMSE}، \en{ABSR} و \en{SQR}:} ریشه میانگین مربع خطا و خطاهای نسبی؛ مقدار کمتر بهتر است.
+  \item $\delta$: درصد پیکسل‌هایی که نسبت دو عمق در آن‌ها کمتر از \fanum{1.25} است؛ مقدار بیشتر بهتر است.
+\end{itemize}
+
+در آزمایش حمله، عمق صحنه حمله‌شده با عمق همان صحنه بدون حمله مقایسه می‌شود.
+
+\section{نتایج و جمع‌بندی}
+
+خطای \en{ABSE} تحت حمله بر حسب متر (مقدار کمتر بهتر است). \en{Original} مدل بدون دفاع و \en{L0+SelfSup} روش پیشنهادی مقاله است:
+
+\begin{datatable}{lCCCC}{خطای \en{ABSE} تحت حمله بر حسب متر}{tab:defense-attack}
+  \tablehead{\textbf{مدل / حمله} & \textbf{\en{Original}} & \textbf{\en{L0+SelfSup}} & \textbf{\en{L0+Sup}} & \textbf{\en{L0+Contras}}}
+  \en{Monodepth2 / L0 1/10} & \fanum{6.08} & \textbf{\fanum{0.25}} & \fanum{0.94} & \fanum{1.75} \\
+  \en{Monodepth2 / L0 1/3} & \fanum{9.99} & \textbf{\fanum{0.52}} & \fanum{2.08} & \fanum{2.65} \\
+  \en{Monodepth2 / PGD 0.1} & \fanum{11.68} & \textbf{\fanum{1.53}} & \fanum{2.53} & \fanum{12.74} \\
+  \en{Monodepth2 / Patch} & \fanum{2.71} & \textbf{\fanum{0.39}} & \fanum{1.35} & \fanum{6.40} \\
+  \en{DepthHints / L0 1/10} & \fanum{3.19} & \textbf{\fanum{0.27}} & \fanum{0.48} & \fanum{1.56} \\
+  \en{DepthHints / PGD 0.1} & \fanum{6.44} & \textbf{\fanum{1.27}} & \fanum{2.37} & \fanum{7.59} \\
+\end{datatable}
+
+عملکرد در حالت عادی روی \en{KITTI} (\en{Monodepth2}):
+
+\begin{datatable}{SCCCC}{عملکرد در حالت عادی روی \en{KITTI} (مدل \en{Monodepth2})}{tab:defense-benign}
+  \tablehead{\textbf{معیار} & \textbf{\en{Original}} & \textbf{\en{L0+SelfSup}} & \textbf{\en{L0+Sup}} & \textbf{\en{L0+Contras}}}
+  \en{ABSE} & \fanum{2.125} & \textbf{\fanum{2.160}} & \fanum{2.162} & \fanum{3.218} \\
+  $\delta$ & \fanum{0.877} & \textbf{\fanum{0.874}} & \fanum{0.876} & \fanum{0.782} \\
+\end{datatable}
+
+نتیجه کیفی آزمایش واقعی در \figref{fig:defense-real-world} آمده است.
+
+\insertfigure[width=0.5\linewidth]{defense-real-world}{حمله واقعی: ردیف دوم مدل اصلی و ردیف سوم مدل مقاوم‌شده است (شکل 8 مقاله)}{fig:defense-real-world}
+
+\begin{itemize}
+  \item در حمله جعبه‌سیاه (\en{L0 1/10}) نیز مدل مقاوم‌شده با روش پیشنهادی از دو روش دیگر بهتر است.
+  \item برای هدف‌هایی که در آموزش حضور نداشته‌اند نیز معمولاً خطا را کاهش می‌دهد، هرچند کمتر از هدف آموزشی.
+  \item فاصله 5 تا 10 متر در آموزش بهترین نتیجه را داشت. حذف ساخت مصنوعی شیء، دفاع را تضعیف می‌کند.
+  \item روی \en{Manydepth} خطا بیش از \fanum{80}\% کاهش یافت.
+\end{itemize}
+
+\textbf{نقاط قوت:} بدون برچسب عمق، افت ناچیز در حالت عادی و دفاع مؤثر در برابر چند نوع حمله.
+
+\textbf{محدودیت‌ها:} شیء به‌صورت صفحه تخت و نه سه‌بعدی فرض شده است؛ نور و بازتاب به‌دقت مدل‌سازی نشده‌اند؛ روش برای اختلال‌های غیرخصمانه (مانند قطره آب روی لنز) طراحی نشده است؛ آزمایش واقعی صرفاً کیفی است و نتایج عددی ندارد.
+
+\textbf{ملاحظات و ایده‌های پژوهشی:} این روش پایه مناسبی برای دفاع است. ارزیابی آن در برابر استتار سه‌بعدی (مانند \en{3D²Fool}) می‌تواند ایده پژوهشی ما باشد.
+\end{persian}

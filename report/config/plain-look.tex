@@ -1,0 +1,50 @@
+% The plain black look of this report. Loaded by config/theme.tex, so template updates
+% never overwrite it. To return to the template's design, remove that \input line.
+
+\reportaccent{000000}
+
+\AtBeginDocument{%
+  % Standard chapter headings, without a rule.
+  \renewcommand{\@makechapterhead}[1]{%
+    \vspace*{50\p@}%
+    {\parindent\z@\if@RTL\raggedleft\else\raggedright\fi\normalfont
+      \huge\bfseries\@chapapp\space\thechapter\par\nobreak\vskip 20\p@
+      \interlinepenalty\@M
+      \Huge\bfseries #1\par\nobreak\vskip 40\p@}}%
+  \renewcommand{\@makeschapterhead}[1]{%
+    \vspace*{50\p@}%
+    {\parindent\z@\if@RTL\raggedleft\else\raggedright\fi\normalfont
+      \interlinepenalty\@M
+      \Huge\bfseries #1\par\nobreak\vskip 40\p@}}%
+  % Section headings and caption labels without colour commands.
+  \titleformat{\section}{\normalfont\bfseries\large}{\thesection}{1em}{}%
+  \titleformat{\subsection}{\normalfont\bfseries\normalsize}{\thesubsection}{1em}{}%
+  \captionsetup{labelfont=bf}%
+  % Persian table text at exactly 12pt.
+  \expanded{\noexpand\redefpersianfont\noexpand\rr@tablepersianfont
+    [\unexpanded\expandafter{\rr@faopts},Scale=1.2]{\rr@fafont}}%
+  % Title page without lines.
+  \renewcommand{\rr@titlebody}[1]{%
+    \centering
+    \ifdefempty{\rr@logo}{}{\includegraphics[height=2.5cm]{\rr@logo}\par\vspace{1em}}%
+    {\large\csuse{rr@university@#1}\par
+     \csuse{rr@faculty@#1}\par
+     \csuse{rr@department@#1}\par}
+    \vfill
+    {\LARGE\bfseries\csuse{rr@title@#1}\par}
+    \vspace{1em}
+    {\large\csuse{rr@subtitle@#1}\par}
+    \vspace{1em}
+    {\csuse{rr@course@#1}\par}
+    \vfill
+    {\bfseries\rr@bi{Prepared by}{تهیه‌کنندگان}\par}
+    \csuse{rr@authors@#1}%
+    \vspace{1em}
+    \csuse{rr@roles@#1}%
+    \vfill
+    \csuse{rr@date@#1}\par}%
+  % Standard LaTeX figure placement.
+  \renewcommand{\topfraction}{0.7}%
+  \renewcommand{\bottomfraction}{0.3}%
+  \renewcommand{\textfraction}{0.2}%
+  \renewcommand{\floatpagefraction}{0.5}}

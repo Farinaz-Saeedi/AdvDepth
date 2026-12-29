@@ -1,0 +1,144 @@
+\begin{persian}
+\chapter[\en{Cheating Stereo Matching}]{\en{Cheating Stereo Matching \cite{zhao2026cheating}}}\label{chap:zhao2026cheating}
+\section{مسئله و هدف پژوهش}
+
+بیشتر حمله‌های فیزیکی علیه تخمین عمق، پچ‌های دوبعدی برای مدل‌های تک‌چشمی هستند. اما خودروی مجهز به دو دوربین، عمق را با \textbf{تطبیق استریو (\en{Stereo Matching})} محاسبه می‌کند: اختلاف مکان هر نقطه در تصویر چپ و راست (\en{disparity}) بیانگر فاصله است. پچ دوبعدی این هندسه را رعایت نمی‌کند و از زاویه‌های دیگر بی‌اثر می‌شود.
+
+هدف مقاله، تولید \textbf{بافت استتار سه‌بعدی} برای کل بدنه خودرو است تا مدل استریو آن را به‌درستی تشخیص ندهد. به گفته نویسندگان، این نخستین حمله بافتی فیزیکی علیه تطبیق استریو است.
+
+ایده‌ی جدید، \textbf{\en{merging attack}} (حمله ادغام) است. حمله‌های پنهان‌سازی پیشین عمق خودرو را به بی‌نهایت می‌برند، اما مرز آن همچنان قابل تشخیص است. در این روش، عمق خودرو به عمق \textbf{پس‌زمینه} اطراف نزدیک می‌شود تا در نقشه عمق محو شود.
+
+\section{روش پیشنهادی}
+
+بافت $\theta$ روی مدل سه‌بعدی خودرو $O$ نگاشت می‌شود، با رندرکننده مشتق‌پذیر $R$ برای هر دو دوربین رندر می‌شود و با ماسک $m$ روی پس‌زمینه $b$ قرار می‌گیرد. سپس $\theta$ طوری بهینه می‌شود که خروجی مدل استریو $F$ به عمق هدف $d_t$ نزدیک شود:
+
+نمای کلی حمله در \figref{fig:stereo-framework} آمده است.
+
+\insertfigure[width=1\linewidth]{stereo-framework}{نمای کلی حمله؛ بافت روی مدل سه‌بعدی خودرو رندر، در هر دو تصویر قرار داده و با پس‌انتشار بهینه می‌شود}{fig:stereo-framework}
+\begin{equation}
+  x_{\theta} = S\bigl(R(O, \theta, k),\, b,\, m\bigr)
+\end{equation}
+\begin{equation}
+  \theta = \arg\min_{\theta}\ L\bigl(F(x^{l}_{\theta}, x^{r}_{\theta}),\, d_t\bigr)
+\end{equation}
+
+\subsection{رندر هماهنگ با استریو (\en{SAR})}
+
+برای حفظ سازگاری هندسی خودروی افزوده‌شده در دو تصویر، ابتدا با تشخیص سه‌بعدی شیء، مکان، اندازه و جهت خودرو (\en{bounding box}) تعیین می‌شود. سپس با استفاده از موقعیت دوربین‌ها ($c$) و خودرو ($t$)، زاویه دید هر دوربین جداگانه محاسبه می‌شود:
+\begin{equation}
+  dist = \sqrt{(c_x-t_x)^2 + (c_y-t_y)^2 + (c_z-t_z)^2}
+\end{equation}
+\begin{equation}
+  elev = \arctan\left(\frac{c_y-t_y}{\sqrt{(c_x-t_x)^2 + (c_z-t_z)^2}}\right)
+\end{equation}
+\begin{equation}
+  azim = \arctan\left(\frac{c_x-t_x}{c_z-t_z}\right)
+\end{equation}
+
+\subsection{عمق اطراف و تقسیم خودرو}
+
+ماسک خودرو با \en{max pooling} گسترش می‌یابد و با کسر ماسک اصلی، حلقه پیرامون خودرو ($m_{\mathrm{bg}}$) و عمق پس‌زمینه به دست می‌آید:
+\begin{equation}
+  m_{\mathrm{bg}} = \mathrm{Maxpool}(m) - m, \quad d_{\mathrm{bg}} = d \cdot m_{\mathrm{bg}}
+\end{equation}
+
+از آنجا که پایین خودرو به زمین نزدیک است و بالای آن اختلاف عمق بیشتری با پس‌زمینه دارد، خودرو به دو ناحیه \textbf{بالا و پایین} تقسیم می‌شود و هر ناحیه به پس‌زمینه متناظر خود نزدیک می‌شود.
+
+\subsection{توابع هزینه}
+\begin{equation}
+  L_{\mathrm{merge}} = \mathrm{MSE}(d_{\mathrm{obj}}^{up}, d_{\mathrm{bg}}^{up}) + \mathrm{MSE}(d_{\mathrm{obj}}^{bt}, d_{\mathrm{bg}}^{bt})
+\end{equation}
+\begin{equation}
+  L = L_{\mathrm{merge}} + \alpha\,L_{\mathrm{nps}} + \beta\,L_{\mathrm{tv}} \quad (\alpha=5,\ \beta=0.1)
+\end{equation}
+
+$L_{\mathrm{nps}}$ قابلیت چاپ رنگ‌ها را حفظ می‌کند و $L_{\mathrm{tv}}$ بافت را هموار می‌سازد. حالت دیگری نیز با نام \textbf{\en{appearing attack}} وجود دارد که برعکس عمل می‌کند و خودرو را بسیار نزدیک نشان می‌دهد تا دیگر خودروها ناگهان ترمز کنند. در این حالت به‌جای $L_{\mathrm{merge}}$ از رابطه زیر استفاده می‌شود:
+\begin{equation}
+  L_{\mathrm{appear}} = \mathrm{MSE}(d_{\mathrm{obj}}, D_{\mathrm{max}})
+\end{equation}
+
+\section{دیتاست‌ها و مدل‌ها}
+
+\begin{datatable}{>{\hsize=.5\hsize}S>{\hsize=1.5\hsize}S}{دیتاست‌ها، مدل‌ها و تنظیمات حمله به تطبیق استریو}{tab:stereo-setup}
+  \tablehead{\textbf{بخش} & \textbf{توضیح}}
+  داده‌ی آموزش & \en{KITTI 2015} (تصاویر استریو) \\
+  مدل‌های استریو & \en{PSMNet}، \en{GA-Net}، \en{RAFT-Stereo}، \en{CREStereo}، \en{AnyStereo} \\
+  شبیه‌سازی & \en{CARLA} (نقشه‌ی \en{Town 10})، فاصله ۳ تا ۳۰ متر، زاویه ۰ تا ۳۶۰ درجه \\
+  سیستم کامل & \en{Baidu Apollo} (ادراک و برنامه‌ریزی مسیر) \\
+  آزمایش واقعی & ماشین چاپ سه‌بعدی \fanum{1:30}، دو گوشی \en{iPhone 14 Pro Max}، ۳۰۰ جفت تصویر \\
+  تنظیمات آموزش & \en{EoT} (نور و نویز تصادفی)، \en{Adam}، نرخ یادگیری \fanum{0.01}، ۱۰۰ دوره \\
+  روش‌های مقایسه & بدون حمله، بافت تصادفی، \en{PASM}، \en{Adv-DM} \\
+\end{datatable}
+
+\section{معیارهای ارزیابی}
+
+\begin{datatable}{>{\hsize=.4\hsize}S>{\hsize=2.1\hsize}S>{\hsize=.5\hsize}S}{معیارهای ارزیابی حمله به تطبیق استریو}{tab:stereo-metrics}
+  \tablehead{\textbf{معیار} & \textbf{تعریف} & \textbf{بهتر}}
+  $E_{\mathrm{blend}}$ & درصد پیکسل‌های خودرو که اختلاف عمق آن‌ها با پس‌زمینه بیش از $\tau = 20$ است & کمتر \\
+  $E_{\mathrm{cover}}$ & درصد پیکسل‌های خودرو که عمق آن‌ها نسبت به حالت سالم تغییر کرده است & بیشتر \\
+  $E_{\mathrm{sys}}$ & نسبت اجراهایی که به تصادف خودروی قربانی منجر می‌شود & بیشتر \\
+  $E_{\mathrm{shift}}$ & میزان نزدیک‌تر دیده‌شدن خودرو (برای \en{appearing}) & بیشتر \\
+\end{datatable}
+
+\section{نتایج و جمع‌بندی}
+
+\textbf{مقایسه روی \en{PSMNet}:}
+
+\begin{datatable}{SCCC}{مقایسه حمله‌ها روی \en{PSMNet}}{tab:stereo-comparison}
+  \tablehead{\textbf{روش} & $E_{\mathrm{blend}}$ & $E_{\mathrm{cover}}$ & $E_{\mathrm{sys}}$}
+  سالم & \fanum{0.631} & \fanum{0.013} & 0 \\
+  تصادفی & \fanum{0.677} & \fanum{0.052} & 0 \\
+  \en{PASM} & \fanum{0.475} & \fanum{0.154} & \fanum{0.13} \\
+  \en{Adv-DM} & \fanum{0.510} & \fanum{0.176} & \fanum{0.04} \\
+  روش مقاله & \fanum{0.058} & \fanum{0.553} & \fanum{0.74} \\
+\end{datatable}
+
+نمونه کیفی این مقایسه در \figref{fig:stereo-carla} آمده است.
+
+\insertfigure[width=1\linewidth]{stereo-carla}{مقایسه در محیط \en{CARLA}؛ (\en{a}) سالم، (\en{b}) تصادفی، (\en{c})،(\en{d}) پچ دوبعدی، (\en{e}) بافت ضد مدل تک‌چشمی، (\en{f}) روش مقاله}{fig:stereo-carla}
+
+\textbf{روش مقاله روی پنج مدل:}
+
+\begin{datatable}{SCCC}{نتایج روش مقاله روی پنج مدل استریو}{tab:stereo-models}
+  \tablehead{\textbf{مدل} & $E_{\mathrm{blend}}$ & $E_{\mathrm{cover}}$ & $E_{\mathrm{sys}}$}
+  \en{PSMNet} & \fanum{0.058} & \fanum{0.553} & \fanum{0.74} \\
+  \en{GA-Net} & \fanum{0.069} & \fanum{0.588} & \fanum{0.69} \\
+  \en{RAFT-Stereo} & \fanum{0.082} & \fanum{0.571} & \fanum{0.62} \\
+  \en{CREStereo} & \fanum{0.071} & \fanum{0.598} & \fanum{0.70} \\
+  \en{AnyStereo} & \fanum{0.056} & \fanum{0.576} & \fanum{0.76} \\
+\end{datatable}
+
+\textbf{فاصله و زاویه:} $E_{\mathrm{blend}}$ در همه زاویه‌ها حدود \fanum{0.05} تا \fanum{0.07} است. با افزایش فاصله اندکی تضعیف می‌شود ($E_{\mathrm{cover}}$ از \fanum{0.585} در ۳ تا ۹ متر به \fanum{0.468} در ۱۵ تا ۲۰ متر). در باران و مه نیز بدترین حالت $E_{\mathrm{blend}} = 0.091$ و $E_{\mathrm{cover}} = 0.463$ بود.
+
+\textbf{آزمایش دنیای واقعی:} در شرایط مختلف نور، زاویه و فاصله، $E_{\mathrm{blend}}$ بین \fanum{0.067} و \fanum{0.095} (سالم: \fanum{0.40} تا \fanum{0.56}) و $E_{\mathrm{cover}}$ بین \fanum{0.47} و \fanum{0.58} بود.
+
+نمونه این آزمایش در \figref{fig:stereo-real-world} دیده می‌شود.
+
+\insertfigure[width=0.9\linewidth]{stereo-real-world}{آزمایش با خودروی کوچک‌مقیاس؛ ردیف بالا حالت سالم و ردیف پایین با بافت خصمانه که در نقشه عمق محو شده است}{fig:stereo-real-world}
+
+\textbf{سیستم کامل (شبیه‌سازی):} در حالت حمله، \en{Apollo} واکنشی نشان نداد و از پشت برخورد کرد.
+
+رفتار سیستم در دو حالت در \figref{fig:stereo-apollo} مقایسه شده است.
+
+\insertfigure[width=0.75\linewidth]{stereo-apollo}{اثر حمله بر \en{Apollo}؛ در حالت سالم خودرو خط را تغییر می‌دهد، اما در حالت حمله سرعت و مسیر خود را حفظ می‌کند}{fig:stereo-apollo}
+
+\textbf{\en{Ablation}} (با هر سه تابع هزینه):
+
+\begin{datatable}{SCC}{آزمایش حذف مؤلفه‌ها در حمله استریو}{tab:stereo-ablation}
+  \tablehead{\textbf{حالت} & $E_{\mathrm{blend}}$ & $E_{\mathrm{cover}}$}
+  بدون ماژول & \fanum{0.685} & \fanum{0.015} \\
+  فقط \en{SAR} & \fanum{0.411} & \fanum{0.515} \\
+  فقط \en{Merge} & \fanum{0.665} & \fanum{0.019} \\
+  کامل & \fanum{0.058} & \fanum{0.573} \\
+\end{datatable}
+
+به بیان دیگر، بدون رندر هماهنگ با استریو (\en{SAR}) حمله تقریباً بی‌اثر است و مؤلفه \en{merging} مرز پیرامون خودرو را محو می‌کند.
+
+\textbf{انتقال‌پذیری:} بافت تولیدشده با \en{PSMNet} روی \en{GA-Net} عملکرد خوبی داشت ($E_{\mathrm{blend}} = 0.087$)، اما روی \en{RAFT-Stereo} ضعیف‌تر بود (\fanum{0.128}). روش روی مدل انسان نیز آزموده شد و انسان در نقشه عمق محو شد. \en{appearing attack} نیز روی هر پنج مدل موفق بود ($E_{\mathrm{shift}}$ حدود ۱۵ تا \fanum{16.5}).
+
+\textbf{نقاط قوت:} رعایت هندسه‌ی استریو، اثرگذاری از همه زاویه‌ها، ارزیابی روی پنج مدل و یک سامانه کامل رانندگی.
+
+\textbf{محدودیت‌ها:} آزمایش واقعی تنها با خودروی کوچک‌مقیاس \fanum{1:30}؛ ارزیابی سامانه صرفاً در شبیه‌سازی؛ نیاز به گرادیان مدل برای بهینه‌سازی؛ و عدم بررسی روش‌های دفاعی.
+
+\textbf{جمع‌بندی:} استفاده از دو دوربین به‌تنهایی امنیت را تضمین نمی‌کند. بافت خصمانه‌ای که هندسه استریو را رعایت کند، می‌تواند خودرو را در نقشه عمق محو کند.
+\end{persian}

@@ -1,0 +1,122 @@
+\begin{persian}
+\chapter[\en{RAUCA}]{\en{RAUCA \cite{zhou2024rauca}}}\label{chap:zhou2024rauca}
+\section{مسئله و هدف پژوهش}
+
+آشکارساز خودرو (\en{Vehicle Detector}) وظیفه شناسایی خودروهای اطراف در تصویر را بر عهده دارد. یکی از روش‌های حمله فیزیکی، \textbf{استتار خصمانه} است: بافتی که کل بدنه خودرو را می‌پوشاند و موجب می‌شود آشکارساز آن را تشخیص ندهد یا به‌اشتباه تشخیص دهد.
+
+مقاله (\en{Zhou} و همکاران، \en{ICML 2024}) سه محدودیت برای روش‌های پیشین برمی‌شمارد: بافت به‌دقت روی بدنه قرار نمی‌گیرد، رندر آن‌ها نور و مه را به‌درستی بازنمایی نمی‌کند و هنگام تولید بافت، شرایط آب‌وهوایی گوناگون لحاظ نمی‌شود. هدف، تولید استتاری دقیق و مقاوم در برابر آب‌وهواست. روش پیشنهادی \en{RAUCA} نام دارد.
+
+\section{روش پیشنهادی}
+
+\textbf{ایده اصلی:} بافت مستقیماً روی نقشه \en{UV} خودرو بهینه می‌شود تا دقیقاً بر بدنه منطبق شود و رندرکننده‌ای جدید به نام \en{NRP} نور و مه محیط را نیز روی خودرو اعمال می‌کند.
+
+مراحل کلی روش در \figref{fig:rauca-framework} آمده است.
+
+\insertfigure[width=1\linewidth]{rauca-framework}{مراحل کلی \en{RAUCA} (شکل 2 مقاله)}{fig:rauca-framework}
+
+\subsection{مراحل}
+
+\begin{itemize}
+  \item \textbf{دیتاست چندآب‌وهوایی:} در \en{CARLA} ارتفاع خورشید و غلظت مه تغییر داده می‌شود و برای هر تصویر، ماسک خودرو و موقعیت دوربین ذخیره می‌شود.
+  \item \textbf{رندرکننده \en{NRP}:} رندرکننده عصبی (\en{Neural Renderer}) بافت را روی مدل سه‌بعدی نگاشت می‌کند. سپس یک شبکه \en{Encoder-Decoder} به نام \en{EFE} ویژگی‌های محیطی را از تصویر خودروی سفید استخراج و با ضرب و جمع پیکسلی اعمال می‌کند.
+  \item \textbf{آموزش \en{NRP}:} پیش از اجرای حمله، با تصاویر واقع‌نمای \en{CARLA} از خودرو در رنگ‌های مختلف آموزش داده می‌شود.
+  \item \textbf{تولید استتار:} خودروی رندرشده روی پس‌زمینه قرار می‌گیرد و به \en{YOLOv3} داده می‌شود؛ سپس بافت با استفاده از گرادیان به‌روزرسانی می‌شود.
+\end{itemize}
+\begin{equation}
+  X_{\mathrm{ref}} = I_{\mathrm{in}} \cdot (1-M), \quad B = I_{\mathrm{in}} \cdot M
+\end{equation}
+\begin{equation}
+  X_{\mathrm{ren}} = N(M_{\mathrm{sh}}, T_{\mathrm{adv}}, \Phi_{\mathrm{cam}}, X_{\mathrm{ref}}), \quad I_{\mathrm{out}} = X_{\mathrm{ren}} + B
+\end{equation}
+
+$I_{\mathrm{in}}$ تصویر ورودی، $M$ ماسک (با مقدار صفر در ناحیه خودرو)، $M_{\mathrm{sh}}$ مدل سه‌بعدی، $T_{\mathrm{adv}}$ بافت خصمانه و $\Phi_{\mathrm{cam}}$ موقعیت دوربین است.
+
+\subsection{توابع هزینه}
+
+برای آموزش \en{NRP}:
+\begin{equation}
+  L_{\mathrm{EFE}} = W(x_{\mathrm{ref}}) \cdot \mathrm{BCE}(x_{\mathrm{ren}}, tg), \quad W = \frac{h \cdot w}{s}
+\end{equation}
+
+$tg$ تصویر هدف، $h$ و $w$ ابعاد تصویر و $s$ تعداد پیکسل‌های خودرو است. با وزن $W$، خودروهای دور و کوچک نیز اهمیت می‌یابند.
+
+برای تولید استتار:
+\begin{equation}
+  H_d(x) = \mathrm{IoU}\bigl(H_b(x), gt\bigr) \cdot H_c(x) \cdot H_o(x)
+\end{equation}
+\begin{equation}
+  L_{\mathrm{atk}} = -\log\bigl(1 - \max H_d(x)\bigr)
+\end{equation}
+\begin{equation}
+  L_{\mathrm{sm}} = \sum_{i,j} \bigl(x_{i,j} - x_{i+1,j}\bigr)^2 + \bigl(x_{i,j} - x_{i,j+1}\bigr)^2
+\end{equation}
+\begin{equation}
+  L_{\mathrm{total}} = \alpha\,L_{\mathrm{atk}} + \beta\,L_{\mathrm{sm}}
+\end{equation}
+
+\begin{itemize}
+  \item $L_{\mathrm{atk}}$: از میان همه کادرهای آشکارساز، قوی‌ترین کادر روی خودرو را تضعیف می‌کند ($H_b$ کادر، $H_c$ امتیاز کلاس خودرو، $H_o$ امتیاز وجود شیء).
+  \item $L_{\mathrm{sm}}$: همواری بافت و کم‌بودن نویز آن را حفظ می‌کند. $\alpha = 1$ و $\beta = 0.0001$ است.
+\end{itemize}
+
+\section{دیتاست‌ها و مدل‌ها}
+
+\begin{datatable}{>{\hsize=.6\hsize}S>{\hsize=1.4\hsize}S}{دیتاست‌ها، مدل‌ها و اجزای \en{RAUCA}}{tab:rauca-setup}
+  \tablehead{\textbf{مورد} & \textbf{توضیح}}
+  آموزش و آزمون \en{NRP} & \fanum{69,120} تصویر آموزشی و \fanum{49,152} تصویر آزمون، در 16 شرایط (4 ارتفاع خورشید $\times$ 4 غلظت مه) \\
+  تولید استتار & \fanum{40,960} تصویر در همان 16 شرایط \\
+  ارزیابی & دو مجموعه 7593 تصویری: آب‌وهوای دیده‌شده و 16 آب‌وهوای دیده‌نشده \\
+  آشکارسازها & \en{YOLOv3} (جعبه‌سفید)؛ \en{YOLOX}، \en{Deformable DETR}، \en{Dynamic R-CNN}، \en{Sparse R-CNN} و \en{Faster R-CNN} (جعبه‌سیاه) \\
+  خودرو و اجزای جانبی & \en{Audi E-Tron}، شبیه‌ساز \en{CARLA}، \en{Neural Renderer}، بهینه‌ساز \en{Adam} با نرخ \fanum{0.01} (\en{NRP} در 20 دوره و بافت در 5 دوره) \\
+\end{datatable}
+
+\section{معیارهای ارزیابی}
+
+\begin{itemize}
+  \item \textbf{\en{AP@0.5}:} دقت تشخیص خودرو با آستانه \en{IoU} برابر \fanum{0.5}؛ مقدار کمتر نشان‌دهنده حمله قوی‌تر است.
+  \item \textbf{\en{MAE}:} میانگین خطای مطلق خروجی \en{NRP} نسبت به تصویر واقعی در ناحیه خودرو؛ مقدار کمتر نشان‌دهنده رندر دقیق‌تر است.
+\end{itemize}
+
+\section{نتایج و جمع‌بندی}
+
+\en{AP@0.5} خودرو در شرایط آب‌وهوایی دیده‌شده (مقدار کمتر بهتر است):
+
+\begin{datatable}{SCCCCCC}{مقدار \en{AP@0.5} خودرو در شرایط آب‌وهوایی دیده‌شده}{tab:rauca-seen}
+  \tablehead{\textbf{روش} & \textbf{\en{YOLOv3}} & \textbf{\en{YOLOX}} & \textbf{\en{DDETR}} & \textbf{\en{DRCN}} & \textbf{\en{SRCN}} & \textbf{\en{FrRCNN}}}
+  بدون حمله & \fanum{0.700} & \fanum{0.899} & \fanum{0.780} & \fanum{0.784} & \fanum{0.785} & \fanum{0.761} \\
+  \en{FCA} & \fanum{0.555} & \fanum{0.795} & \fanum{0.555} & \fanum{0.655} & \fanum{0.619} & \fanum{0.654} \\
+  \en{DTA} & \fanum{0.507} & \fanum{0.692} & \fanum{0.341} & \fanum{0.592} & \fanum{0.461} & \fanum{0.534} \\
+  \en{ACTIVE} & \fanum{0.439} & \fanum{0.625} & \fanum{0.384} & \fanum{0.513} & \fanum{0.464} & \fanum{0.496} \\
+  \textbf{\en{RAUCA}} & \textbf{\fanum{0.304}} & \textbf{\fanum{0.611}} & \textbf{\fanum{0.285}} & \textbf{\fanum{0.449}} & \textbf{\fanum{0.384}} & \textbf{\fanum{0.406}} \\
+\end{datatable}
+
+نمونه‌ای از رفتار استتارها در دو آب‌وهوای متفاوت در \figref{fig:rauca-weather} دیده می‌شود.
+
+\insertfigure[width=0.85\linewidth]{rauca-weather}{مقایسه استتارها در هوای آفتابی و مه‌آلود (شکل 1 مقاله)}{fig:rauca-weather}
+
+\begin{itemize}
+  \item در شرایط آب‌وهوایی دیده‌نشده نیز بهترین عملکرد را دارد: روی \en{YOLOv3} مقدار \fanum{0.369} در برابر \fanum{0.594} برای \en{ACTIVE}.
+  \item \textbf{اثر رندر و دیتاست (\en{YOLOv3}):} با \en{NR} معمولی \fanum{0.60} (تک‌آب‌وهوایی) و \fanum{0.64} (چندآب‌وهوایی) و با \en{NRP} به‌ترتیب \fanum{0.42} و \fanum{0.30} به دست می‌آید؛ بنابراین دیتاست چندآب‌وهوایی تنها همراه با \en{NRP} سودمند است.
+  \item تابع هزینه حمله مقاله در بیشتر آشکارسازها بهتر از هزینه \en{FCA} و \en{ACTIVE} است. وزن \en{W} نیز خطای \en{MAE} را در همه فاصله‌ها کاهش می‌دهد.
+\end{itemize}
+
+آزمایش دنیای واقعی (ماکت \fanum{1:12}، \en{AP@0.5} با \en{YOLOv3}):
+
+\begin{datatable}{SCCCCC}{آزمایش دنیای واقعی \en{RAUCA} بر اساس \en{AP@0.5} با \en{YOLOv3}}{tab:rauca-real}
+  \tablehead{\textbf{روش} & \textbf{ظهر} & \textbf{عصر} & \textbf{شب} & \textbf{مه} & \textbf{کل}}
+  بدون حمله & \fanum{0.810} & \fanum{0.820} & \fanum{0.728} & \fanum{0.721} & \fanum{0.770} \\
+  \en{DTA} & \fanum{0.382} & \fanum{0.438} & \fanum{0.379} & \fanum{0.158} & \fanum{0.339} \\
+  \en{ACTIVE} & \fanum{0.253} & \fanum{0.264} & \fanum{0.242} & \fanum{0.163} & \fanum{0.231} \\
+  \textbf{\en{RAUCA}} & \textbf{\fanum{0.252}} & \textbf{\fanum{0.191}} & \textbf{\fanum{0.137}} & \textbf{\fanum{0.200}} & \textbf{\fanum{0.195}} \\
+\end{datatable}
+
+نمونه تصاویر آزمایش واقعی در \figref{fig:rauca-real-world} آمده است.
+
+\insertfigure[width=0.95\linewidth]{rauca-real-world}{آزمایش واقعی در شرایط مختلف (شکل 7 مقاله)}{fig:rauca-real-world}
+
+\textbf{نقاط قوت:} انطباق دقیق بافت بر بدنه، مقاومت در زاویه‌ها، فاصله‌ها و شرایط آب‌وهوایی مختلف و انتقال‌پذیری مناسب به سایر آشکارسازها.
+
+\textbf{محدودیت‌ها:} اثر حمله روی \en{YOLOX} اندک است (\fanum{0.611})؛ در مه واقعی \en{DTA} و \en{ACTIVE} اندکی بهتر عمل می‌کنند؛ آزمایش واقعی تنها روی ماکت انجام شده است؛ فقط یک مدل خودرو هدف بوده است؛ دفاع (آموزش خصمانه) صرفاً پیشنهاد شده و ارزیابی نشده است.
+
+\textbf{ملاحظات و ایده‌های پژوهشی:} ایده رندر با لحاظ اثر آب‌وهوا را می‌توان برای حمله یا دفاع در تخمین عمق نیز آزمود.
+\end{persian}

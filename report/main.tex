@@ -1,0 +1,36 @@
+% !TEX program = xelatex
+% Options: final, strictfonts, persianmathdigits
+\documentclass[final,strictfonts]{researchreport}
+
+% While drafting, uncomment to build only your own chapters:
+% \includeonly{chapters/05-active}
+
+\begin{document}
+\makereporttitle
+
+\startfrontmatter
+\input{frontmatter/abstract-fa}
+\clearpage\tableofcontents
+
+\startmainmatter
+\include{chapters/01-introduction}
+% Survey papers
+\include{chapters/02-lifecycle-survey}
+\include{chapters/03-3d-perception-review}
+\include{chapters/04-av-embodied-threats}
+% Attacks on object detectors
+\include{chapters/05-active}
+\include{chapters/06-cnca}
+\include{chapters/07-rauca}
+% Depth estimation: defence, then attacks
+\include{chapters/08-self-supervised-defense}
+\include{chapters/09-road-markings}
+\include{chapters/10-optimal-patches}
+\include{chapters/11-shape-varying-patches}
+\include{chapters/12-depthcloak}
+\include{chapters/13-stereo-matching}
+\include{chapters/14-3d2fool}
+\include{chapters/15-conclusion}
+
+\printreferences
+\end{document}

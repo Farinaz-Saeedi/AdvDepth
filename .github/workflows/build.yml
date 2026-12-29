@@ -1,0 +1,35 @@
+name: Build PDF
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: texlive/texlive:latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: report
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Licensed fonts are not available here, so build with the free fallbacks.
+      - name: Allow fallback fonts
+        run: sed -i -E '/^\\documentclass/ s/,?strictfonts//' main.tex
+
+      - name: Build
+        run: latexmk main.tex
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: report/build/main.pdf

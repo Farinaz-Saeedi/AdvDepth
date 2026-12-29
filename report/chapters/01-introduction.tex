@@ -1,0 +1,26 @@
+\begin{persian}
+\chapter{مقدمه}\label{chap:introduction}
+
+\section{موضوع و اهمیت}
+
+خودروی خودران محیط پیرامون را با مدل‌های یادگیری عمیق درک می‌کند. تشخیص اشیا و تخمین عمق دو بخش اصلی این ادراک هستند و خطا در آن‌ها می‌تواند به تصمیم نادرست خودرو منجر شود. حملات خصمانه با ایجاد تغییری حساب‌شده در ورودی، خروجی این مدل‌ها را منحرف می‌کنند. در نوع فیزیکی، این تغییر روی خود صحنه اعمال می‌شود؛ برای نمونه با پچ چاپی، پوشش بدنه خودرو، علائم روی جاده یا نور پروژکتور.
+
+تمرکز این گزارش بر تخریب \textbf{تخمین عمق تک‌چشمی} (\en{Monocular Depth Estimation} یا \en{MDE}) است؛ یعنی مدلی که فاصله را تنها از روی یک تصویر تخمین می‌زند. در این حمله‌ها معمولاً خودروی هدف دورتر از فاصله واقعی دیده می‌شود یا از نقشه عمق محو می‌شود.
+
+\section{مقاله‌های بررسی‌شده}
+
+سیزده مقاله در چهار گروه بررسی شده‌اند:
+
+\begin{itemize}
+  \item \textbf{مقاله‌های مروری:} حملات خصمانه از منظر چرخه عمر مدل \cite{wu2024attacks}، ادراک سه‌بعدی مقاوم \cite{mahima2024toward} و تهدیدهای خودروی خودران و \en{Embodied AI} \cite{shafique2025adversarial}.
+  \item \textbf{حمله به تشخیص خودرو:} \en{ACTIVE} \cite{suryanto2023active}، \en{CNCA} \cite{lyu2024cnca} و \en{RAUCA} \cite{zhou2024rauca}.
+  \item \textbf{حمله به تخمین عمق:} \en{AdvRM} \cite{liu2024beware}، پچ‌های بهینه \cite{cheng2022physical}، \en{ASP} \cite{zhao2024physical}، \en{DepthCloak} \cite{wen2024depthcloak}، حمله به تطبیق استریو \cite{zhao2026cheating} و \en{3D²Fool} \cite{zheng2024physical}.
+  \item \textbf{دفاع:} آموزش خصمانه خودنظارتی برای تخمین عمق \cite{cheng2024selfsupervised}.
+\end{itemize}
+
+\section{ساختار گزارش}
+
+\chapref{chap:wu2024attacks}، \chapref{chap:mahima2024toward} و \chapref{chap:shafique2025adversarial} به مقاله‌های مروری اختصاص دارند. پس از آن، روش‌های حمله به تشخیص خودرو از \chapref{chap:suryanto2023active} تا \chapref{chap:zhou2024rauca} می‌آیند. دفاع خودنظارتی در \chapref{chap:cheng2024selfsupervised} و حمله‌های تخمین عمق از \chapref{chap:liu2024beware} تا \chapref{chap:zheng2024physical} بررسی می‌شوند. \chapref{chap:conclusion} روش‌ها را کنار هم می‌گذارد و مسیرهای پژوهشی را جمع‌بندی می‌کند.
+
+در بخش‌های مربوط به روش‌ها، ابتدا مسئله و هدف پژوهش و سپس روش پیشنهادی، دیتاست‌ها و مدل‌ها، معیارهای ارزیابی و نتایج آمده است.
+\end{persian}
