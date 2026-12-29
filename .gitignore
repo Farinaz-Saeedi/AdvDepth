@@ -257,3 +257,6 @@ __marimo__/
 Thumbs.db
 desktop.ini
 .directory
+
+# LaTeX build directory
+**/build/
