@@ -1,4 +1,5 @@
 import argparse
+import importlib
 import json
 from pathlib import Path
 
@@ -9,10 +10,21 @@ from PIL import Image
 
 from advdepth.datasets.kitti import list_samples, load_depth
 from advdepth.metrics.depth import depth_errors
-from advdepth.models.depth_hints import DepthHints
-from advdepth.models.monodepth2 import Monodepth2
 
-MODELS = {"monodepth2": Monodepth2, "depth_hints": DepthHints}
+# imported only when selected, so one missing model does not break the others
+MODELS = {
+    "monodepth2": ("monodepth2", "Monodepth2"),
+    "depth_hints": ("depth_hints", "DepthHints"),
+    "depth_anything": ("depth_anything", "DepthAnythingV2"),
+    "glpn": ("glpn", "GLPN"),
+    "dpt": ("dpt", "DPT"),
+    "zoedepth": ("zoedepth", "ZoeDepth"),
+}
+
+
+def build_model(name, device):
+    module, cls = MODELS[name]
+    return getattr(importlib.import_module(f"advdepth.models.{module}"), cls)(device=device)
 
 
 def save_figure(image, depth, path):
@@ -35,7 +47,7 @@ def main():
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = MODELS[args.model](device=device)
+    model = build_model(args.model, device)
     out = Path("results") / args.model
     out.mkdir(parents=True, exist_ok=True)
 
@@ -46,8 +58,11 @@ def main():
     for i, idx in enumerate(picked):
         img_path, gt_path = samples[idx]
         image = Image.open(img_path)
+        gt = load_depth(gt_path)
+        if getattr(model, "needs_alignment", False):
+            model.align(image, gt)
         depth = model.predict(image)
-        errors.append(depth_errors(depth, load_depth(gt_path)))
+        errors.append(depth_errors(depth, gt))
         if i % max(1, len(picked) // args.save) == 0:
             save_figure(image, depth, out / img_path.name)
 
