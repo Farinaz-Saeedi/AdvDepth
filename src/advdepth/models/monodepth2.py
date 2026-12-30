@@ -17,33 +17,37 @@ STEREO_SCALE = 5.4  # turns stereo-trained Monodepth2 output into metres
 
 
 class Monodepth2(torch.nn.Module):
-    def __init__(self, name="mono+stereo_640x192", weights_dir="weights/monodepth2", device="cpu"):
-        super().__init__()
-        folder = self._download(name, Path(weights_dir))
+    num_layers = 18  # ResNet depth of the encoder
 
-        state = torch.load(folder / "encoder.pth", map_location="cpu")
+    def __init__(self, device="cpu"):
+        super().__init__()
+        folder = self.weights_folder()
+
+        state = torch.load(folder / "encoder.pth", map_location="cpu", weights_only=True)
         self.size = (state["height"], state["width"])
-        self.encoder = networks.ResnetEncoder(18, False)
+        self.encoder = networks.ResnetEncoder(self.num_layers, False)
         self.encoder.load_state_dict({k: v for k, v in state.items() if k in self.encoder.state_dict()})
 
         self.decoder = networks.DepthDecoder(self.encoder.num_ch_enc, scales=range(4))
-        self.decoder.load_state_dict(torch.load(folder / "depth.pth", map_location="cpu"))
+        self.decoder.load_state_dict(torch.load(folder / "depth.pth", map_location="cpu", weights_only=True))
 
         # frozen model: later we optimise the patch, never the weights
         self.requires_grad_(False)
         self.eval().to(device)
         self.device = device
 
-    @staticmethod
-    def _download(name, weights_dir):
-        weights_dir.mkdir(parents=True, exist_ok=True)
+    def weights_folder(self):
+        """Download the official weights (once) and return their folder."""
+        name = "mono+stereo_640x192"
+        root = Path("weights/monodepth2")
+        root.mkdir(parents=True, exist_ok=True)
         cwd = os.getcwd()
-        os.chdir(weights_dir)  # monodepth2 downloads into ./models
+        os.chdir(root)  # monodepth2 downloads into ./models
         try:
             download_model_if_doesnt_exist(name)
         finally:
             os.chdir(cwd)
-        return weights_dir / "models" / name
+        return root / "models" / name
 
     def forward(self, x):
         """x: (B, 3, H, W) in [0, 1]. Returns depth in metres, (B, 1, H, W). Differentiable."""

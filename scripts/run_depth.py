@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -8,7 +9,10 @@ from PIL import Image
 
 from advdepth.datasets.kitti import list_samples, load_depth
 from advdepth.metrics.depth import depth_errors
+from advdepth.models.depth_hints import DepthHints
 from advdepth.models.monodepth2 import Monodepth2
+
+MODELS = {"monodepth2": Monodepth2, "depth_hints": DepthHints}
 
 
 def save_figure(image, depth, path):
@@ -25,13 +29,14 @@ def save_figure(image, depth, path):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--model", choices=MODELS, required=True)
     parser.add_argument("--num", type=int, default=100, help="number of images")
     parser.add_argument("--save", type=int, default=5, help="number of figures to save")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = Monodepth2(device=device)
-    out = Path("results/monodepth2")
+    model = MODELS[args.model](device=device)
+    out = Path("results") / args.model
     out.mkdir(parents=True, exist_ok=True)
 
     samples = list_samples()
@@ -47,7 +52,9 @@ def main():
             save_figure(image, depth, out / img_path.name)
 
     abs_rel, rmse = np.mean(errors, axis=0)
-    print(f"device: {device}  images: {len(errors)}")
+    metrics = {"model": args.model, "images": len(errors), "abs_rel": float(abs_rel), "rmse": float(rmse)}
+    (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
+    print(f"model: {args.model}  device: {device}  images: {len(errors)}")
     print(f"AbsRel: {abs_rel:.3f}  RMSE: {rmse:.2f} m")
 
 
