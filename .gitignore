@@ -271,3 +271,6 @@ desktop.ini
 !/results/.gitkeep
 
 __pycache__/
+
+# Python virtual environment
+.venv/
