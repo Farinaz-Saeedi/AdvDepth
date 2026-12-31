@@ -18,7 +18,7 @@ MODELS = {
     "depth_anything": ("depth_anything", "DepthAnythingV2"),
     "glpn": ("glpn", "GLPN"),
     "dpt": ("dpt", "DPT"),
-    "zoedepth": ("zoedepth", "ZoeDepth"),
+    "lite_mono": ("lite_mono", "LiteMono"),
 }
 
 
